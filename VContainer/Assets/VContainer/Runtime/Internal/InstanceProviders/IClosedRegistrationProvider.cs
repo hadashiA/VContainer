@@ -1,8 +1,8 @@
 using System;
 
-namespace VContainer
+namespace VContainer.Internal
 {
-    public interface IClosedRegistrationProvider
+    interface IClosedRegistrationProvider
     {
         Registration GetClosedRegistration(Type closedInterfaceType, Type[] typeParameters, object key = null);
     }

@@ -10,23 +10,30 @@ namespace VContainer.Internal
         public OpenGenericFuncRegistrationBuilder(
             Type openGenericType,
             Func<IObjectResolver, Type[], object> factory,
-            Lifetime lifetime) : base(openGenericType, lifetime)
+            Lifetime lifetime,
+            int typeParameterCount) : base(openGenericType, lifetime)
         {
             if (!openGenericType.IsGenericType || openGenericType.IsConstructedGenericType)
                 throw new VContainerException(openGenericType, "Type is not open generic type.");
-            
+
+            var actualTypeParameterCount = openGenericType.GetGenericArguments().Length;
+            if (actualTypeParameterCount != typeParameterCount)
+                throw new VContainerException(openGenericType,
+                    $"The factory receives {typeParameterCount} type parameter(s), but {openGenericType} has {actualTypeParameterCount}.");
+
             this.factory = factory;
         }
 
         public override Registration Build()
         {
             var provider = new OpenGenericFuncInstanceProvider(ImplementationType, Lifetime, factory);
-            return new Registration(ImplementationType, Lifetime, InterfaceTypes, provider);
+            return new Registration(ImplementationType, Lifetime, InterfaceTypes, provider, Key);
         }
 
         public override RegistrationBuilder AsImplementedInterfaces()
         {
-            InterfaceTypes ??= new List<Type>();
+            if (InterfaceTypes == null)
+                InterfaceTypes = new List<Type>();
             foreach (var i in ImplementationType.GetInterfaces())
             {
                 if (!i.IsGenericType)
@@ -49,7 +56,8 @@ namespace VContainer.Internal
                 if (!i.IsGenericType || i.GetGenericTypeDefinition() != interfaceType)
                     continue;
 
-                InterfaceTypes ??= new List<Type>();
+                if (InterfaceTypes == null)
+                    InterfaceTypes = new List<Type>();
 
                 if (!InterfaceTypes.Contains(interfaceType))
                     InterfaceTypes.Add(interfaceType);

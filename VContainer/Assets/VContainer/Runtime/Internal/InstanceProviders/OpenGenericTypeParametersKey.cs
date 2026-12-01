@@ -2,7 +2,7 @@ using System;
 
 namespace VContainer.Internal
 {
-    public class OpenGenericTypeParametersKey
+    sealed class OpenGenericTypeParametersKey
     {
         public readonly Type[] TypeParameters;
         public readonly object Key;

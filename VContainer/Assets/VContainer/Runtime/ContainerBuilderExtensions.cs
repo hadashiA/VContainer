@@ -67,7 +67,8 @@ namespace VContainer
             return builder.Register(new OpenGenericFuncRegistrationBuilder(
                 interfaceType,
                 (resolver, args) => implementationFactory(resolver, args[0]),
-                lifetime)).As(interfaceType);
+                lifetime,
+                1)).As(interfaceType);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -80,7 +81,8 @@ namespace VContainer
             return builder.Register(new OpenGenericFuncRegistrationBuilder(
                 interfaceType,
                 (resolver, args) => implementationFactory(resolver, args[0], args[1]),
-                lifetime)).As(interfaceType);
+                lifetime,
+                2)).As(interfaceType);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -93,7 +95,8 @@ namespace VContainer
             return builder.Register(new OpenGenericFuncRegistrationBuilder(
                 interfaceType,
                 (resolver, args) => implementationFactory(resolver, args[0], args[1], args[2]),
-                lifetime)).As(interfaceType);
+                lifetime,
+                3)).As(interfaceType);
         }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
