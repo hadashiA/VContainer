@@ -280,6 +280,95 @@ namespace VContainer.Tests
         }
 
         [Test]
+        public void ResolveOpenGenericFunc()
+        {
+            var builder = new ContainerBuilder();
+
+            builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient).AsSelf();
+            builder.Register(typeof(IGenericService<>), (resolver, t) =>
+                Activator.CreateInstance(typeof(GenericsService<>).MakeGenericType(t), resolver.Resolve(t)),
+                Lifetime.Transient);
+            builder.Register(typeof(IGenericService<,>), (resolver, t1, t2) =>
+                Activator.CreateInstance(typeof(GenericsService2<,>).MakeGenericType(t1, t2),
+                    resolver.Resolve(typeof(IGenericService<>).MakeGenericType(t2))),
+                Lifetime.Transient);
+            builder.Register<HasGenericDependency>(Lifetime.Singleton);
+
+            var container = builder.Build();
+            var obj1 = container.Resolve<IGenericService<NoDependencyServiceA>>();
+            var obj2 = container.Resolve<IGenericService<string, NoDependencyServiceA>>();
+            var obj3 = container.Resolve<HasGenericDependency>();
+
+            Assert.That(obj1, Is.TypeOf<GenericsService<NoDependencyServiceA>>());
+            Assert.That(obj2, Is.TypeOf<GenericsService2<string, NoDependencyServiceA>>());
+            Assert.That(((GenericsService2<string, NoDependencyServiceA>)obj2).ParameterService,
+                Is.TypeOf<GenericsService<NoDependencyServiceA>>());
+            Assert.That(obj3.Service, Is.TypeOf<GenericsService<NoDependencyServiceA>>());
+            Assert.AreNotSame(obj1, container.Resolve<IGenericService<NoDependencyServiceA>>());
+        }
+
+        [Test]
+        public void ResolveOpenGenericFuncWithLifetime()
+        {
+            object Factory(IObjectResolver resolver, Type t) =>
+                Activator.CreateInstance(typeof(GenericsService<>).MakeGenericType(t), resolver.Resolve(t));
+
+            var singletonBuilder = new ContainerBuilder();
+            singletonBuilder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+            singletonBuilder.Register(typeof(IGenericService<>), Factory, Lifetime.Singleton);
+            var singletonContainer = singletonBuilder.Build();
+            using (var child = singletonContainer.CreateScope(_ => { }))
+            {
+                var obj = singletonContainer.Resolve<IGenericService<I2>>();
+                Assert.AreSame(obj, singletonContainer.Resolve<IGenericService<I2>>());
+                Assert.AreSame(obj, child.Resolve<IGenericService<I2>>());
+            }
+
+            var scopedBuilder = new ContainerBuilder();
+            scopedBuilder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+            scopedBuilder.Register(typeof(IGenericService<>), Factory, Lifetime.Scoped);
+            var scopedContainer = scopedBuilder.Build();
+            using (var child = scopedContainer.CreateScope(_ => { }))
+            {
+                var obj = child.Resolve<IGenericService<I2>>();
+                Assert.AreSame(obj, child.Resolve<IGenericService<I2>>());
+                Assert.AreNotSame(obj, scopedContainer.Resolve<IGenericService<I2>>());
+            }
+        }
+
+        [Test]
+        public void ResolveOpenGenericFuncWithKey()
+        {
+            var builder = new ContainerBuilder();
+
+            builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+            builder.Register(typeof(IGenericService<>), (resolver, t) =>
+                Activator.CreateInstance(typeof(GenericsService<>).MakeGenericType(t), resolver.Resolve(t)),
+                Lifetime.Singleton)
+                .Keyed("key");
+
+            var container = builder.Build();
+
+            Assert.That(container.Resolve<IGenericService<I2>>("key"), Is.TypeOf<GenericsService<I2>>());
+            Assert.Throws<VContainerException>(() => container.Resolve<IGenericService<I2>>());
+        }
+
+        [Test]
+        public void RegisterInvalidOpenGenericFunc()
+        {
+            var builder = new ContainerBuilder();
+
+            Assert.Throws<VContainerException>(() =>
+                builder.Register(typeof(IGenericService<I2>), (resolver, t) => null, Lifetime.Transient));
+
+            Assert.Throws<VContainerException>(() =>
+                builder.Register(typeof(IGenericService<,>), (resolver, t) => null, Lifetime.Transient));
+
+            Assert.Throws<VContainerException>(() =>
+                builder.Register(typeof(IGenericService<>), (resolver, t1, t2) => null, Lifetime.Transient));
+        }
+
+        [Test]
         public void RegisterInstance()
         {
             var builder = new ContainerBuilder();
