@@ -112,7 +112,14 @@ namespace VContainer.Internal
         public bool TryGet(Type interfaceType, object key, out Registration registration)
         {
             if (hashTable.TryGet(interfaceType, key, out registration))
+            {
+                if (registration?.Provider is CollectionInstanceProvider collection &&
+                    TryMergeOpenGenericElements(collection, out var mergedRegistration))
+                {
+                    registration = mergedRegistration;
+                }
                 return registration != null;
+            }
 
             if (interfaceType.IsConstructedGenericType)
             {
@@ -191,18 +198,97 @@ namespace VContainer.Internal
                 {
                     collection.Add(elementRegistration);
                 }
-                newRegistration = new Registration(
-                    RuntimeTypeCache.ArrayTypeOf(elementType),
-                    Lifetime.Transient,
-                    new List<Type>
-                    {
-                        RuntimeTypeCache.EnumerableTypeOf(elementType),
-                        RuntimeTypeCache.ReadOnlyListTypeOf(elementType),
-                    }, collection);
+                AddClosedOpenGenericElements(collection);
+                newRegistration = CreateCollectionRegistration(collection);
                 return true;
             }
             newRegistration = null;
             return false;
+        }
+
+        bool TryMergeOpenGenericElements(CollectionInstanceProvider collection, out Registration mergedRegistration)
+        {
+            mergedRegistration = null;
+            var elementType = collection.ElementType;
+            if (!elementType.IsConstructedGenericType)
+                return false;
+
+            // Every open generic registration is also stored with AnyKey, so this tells whether any exists.
+            if (!hashTable.TryGet(RuntimeTypeCache.OpenGenericTypeOf(elementType), AnyKey, out var openRegistration) ||
+                openRegistration == null)
+                return false;
+
+            var merged = new CollectionInstanceProvider(elementType);
+            foreach (var x in collection)
+            {
+                merged.Add(x);
+            }
+            if (!AddClosedOpenGenericElements(merged))
+                return false;
+
+            mergedRegistration = CreateCollectionRegistration(merged);
+            return true;
+        }
+
+        // Adds the open generic registrations of the element type, closed with its type arguments.
+        bool AddClosedOpenGenericElements(CollectionInstanceProvider collection)
+        {
+            var elementType = collection.ElementType;
+            if (!elementType.IsConstructedGenericType)
+                return false;
+
+            var openGenericType = RuntimeTypeCache.OpenGenericTypeOf(elementType);
+            var typeParameters = RuntimeTypeCache.GenericTypeParametersOf(elementType);
+            var added = false;
+
+            // When an open generic type has multiple registrations, they are stored as a collection.
+            if (hashTable.TryGet(RuntimeTypeCache.EnumerableTypeOf(openGenericType), null, out var openCollectionRegistration) &&
+                openCollectionRegistration?.Provider is CollectionInstanceProvider openCollection)
+            {
+                foreach (var x in openCollection)
+                {
+                    added |= TryAddClosedRegistration(collection, x, elementType, typeParameters);
+                }
+            }
+            else if (hashTable.TryGet(openGenericType, AnyKey, out var openRegistration) && openRegistration != null)
+            {
+                added |= TryAddClosedRegistration(collection, openRegistration, elementType, typeParameters);
+            }
+            return added;
+        }
+
+        static bool TryAddClosedRegistration(
+            CollectionInstanceProvider collection,
+            Registration openGenericRegistration,
+            Type elementType,
+            Type[] typeParameters)
+        {
+            if (!(openGenericRegistration.Provider is IClosedRegistrationProvider provider))
+                return false;
+
+            var closedRegistration = provider.GetClosedRegistration(elementType, typeParameters, openGenericRegistration.Key);
+
+            // A closed registration of the same implementation takes precedence.
+            foreach (var x in collection)
+            {
+                if (x.ImplementationType == closedRegistration.ImplementationType && Equals(x.Key, closedRegistration.Key))
+                    return false;
+            }
+            collection.Add(closedRegistration);
+            return true;
+        }
+
+        static Registration CreateCollectionRegistration(CollectionInstanceProvider collection)
+        {
+            var elementType = collection.ElementType;
+            return new Registration(
+                RuntimeTypeCache.ArrayTypeOf(elementType),
+                Lifetime.Transient,
+                new List<Type>
+                {
+                    RuntimeTypeCache.EnumerableTypeOf(elementType),
+                    RuntimeTypeCache.ReadOnlyListTypeOf(elementType),
+                }, collection);
         }
     }
 }
