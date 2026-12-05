@@ -122,6 +122,16 @@ namespace VContainer.Tests
     {
     }
 
+    class HasNoDependencyServiceA
+    {
+        public readonly NoDependencyServiceA Service;
+
+        public HasNoDependencyServiceA(NoDependencyServiceA service)
+        {
+            Service = service;
+        }
+    }
+
     class ServiceA : I4
     {
         public readonly I2 Service2;
