@@ -189,6 +189,27 @@ namespace VContainer
             Lifetime lifetime)
             => builder.Register(new FuncRegistrationBuilder(factoryFactory, typeof(Func<TParam1, TParam2, TParam3, TParam4, T>), lifetime));
 
+        /// <summary>
+        /// Replaces the registrations of <typeparamref name="TInterface"/> already in the builder with <typeparamref name="TDecorator"/>,
+        /// which receives the original instance via its <typeparamref name="TInterface"/> dependency.
+        /// The decorator inherits the lifetime and key of each decorated registration.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder RegisterDecorator<TInterface, TDecorator>(this IContainerBuilder builder)
+            where TDecorator : TInterface
+            => DecoratorRegistrationBuilder.Decorate(builder, typeof(TInterface), typeof(TDecorator));
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder RegisterDecorator<TInterface, TDecorator>(
+            this IContainerBuilder builder,
+            Func<TInterface, IObjectResolver, TDecorator> factory)
+            where TDecorator : TInterface
+            => DecoratorRegistrationBuilder.Decorate(
+                builder,
+                typeof(TInterface),
+                typeof(TDecorator),
+                (inner, resolver) => factory((TInterface)inner, resolver));
+
         public static void RegisterDisposeCallback(this IContainerBuilder builder, Action<IObjectResolver> callback)
         {
             if (!builder.Exists(typeof(BuilderCallbackDisposable)))

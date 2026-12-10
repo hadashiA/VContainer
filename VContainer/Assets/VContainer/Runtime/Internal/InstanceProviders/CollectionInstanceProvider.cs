@@ -54,6 +54,13 @@ namespace VContainer.Internal
 
         public void Add(Registration registration)
         {
+            // Each decorator registration wraps a different instance, so the same decorator type may appear more than once.
+            if (registration.Provider is DecoratorInstanceProvider)
+            {
+                registrations.Add(registration);
+                return;
+            }
+
             foreach (var x in registrations)
             {
                 if (x.Lifetime == Lifetime.Singleton && x.ImplementationType == registration.ImplementationType && x.Key == registration.Key)
