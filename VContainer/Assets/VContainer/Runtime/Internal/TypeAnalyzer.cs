@@ -391,6 +391,14 @@ namespace VContainer.Internal
                         return;
                     }
 
+                    // The same decorator type may wrap itself (e.g. decorated twice); that is not a cycle.
+                    if (current.Dependency.Provider is DecoratorInstanceProvider &&
+                        current.Dependency != dependency.Dependency)
+                    {
+                        i++;
+                        continue;
+                    }
+
                     stack.Push(current);
 
                     var path = string.Join("\n",
@@ -415,7 +423,7 @@ namespace VContainer.Internal
                         object key = paramIndex < injectTypeInfo.InjectConstructor.ParameterKeys.Length 
                             ? injectTypeInfo.InjectConstructor.ParameterKeys[paramIndex] 
                             : null;
-                        if (registry.TryGet(x.ParameterType, key, out var parameterRegistration))
+                        if (TryGetDependency(current, registry, x.ParameterType, key, out var parameterRegistration))
                         {
                             CheckCircularDependencyRecursive(new DependencyInfo(parameterRegistration, current.Dependency, injectTypeInfo.InjectConstructor.ConstructorInfo, x), registry, stack);
                         }
@@ -432,7 +440,7 @@ namespace VContainer.Internal
                             object key = paramIndex < methodInfo.ParameterKeys.Length 
                                 ? methodInfo.ParameterKeys[paramIndex] 
                                 : null;
-                            if (registry.TryGet(x.ParameterType, key, out var parameterRegistration))
+                            if (TryGetDependency(current, registry, x.ParameterType, key, out var parameterRegistration))
                             {
                                 CheckCircularDependencyRecursive(new DependencyInfo(parameterRegistration, current.Dependency, methodInfo.MethodInfo, x), registry, stack);
                             }
@@ -444,7 +452,7 @@ namespace VContainer.Internal
                 {
                     foreach (var x in injectTypeInfo.InjectFields)
                     {
-                        if (registry.TryGet(x.FieldType, x.Key, out var fieldRegistration))
+                        if (TryGetDependency(current, registry, x.FieldType, x.Key, out var fieldRegistration))
                         {
                             CheckCircularDependencyRecursive(new DependencyInfo(fieldRegistration, current.Dependency, x.FieldInfo), registry, stack);
                         }
@@ -455,7 +463,7 @@ namespace VContainer.Internal
                 {
                     foreach (var x in injectTypeInfo.InjectProperties)
                     {
-                        if (registry.TryGet(x.PropertyType, x.Key, out var propertyRegistration))
+                        if (TryGetDependency(current, registry, x.PropertyType, x.Key, out var propertyRegistration))
                         {
                             CheckCircularDependencyRecursive(new DependencyInfo(propertyRegistration, current.Dependency, x.PropertyInfo), registry, stack);
                         }
@@ -464,6 +472,17 @@ namespace VContainer.Internal
             }
 
             stack.Pop();
+        }
+
+        static bool TryGetDependency(DependencyInfo current, Registry registry, Type type, object key, out Registration registration)
+        {
+            // A decorator depends on the registration it decorates, not on itself.
+            if (current.Provider is DecoratorInstanceProvider decorator && decorator.InterfaceType == type)
+            {
+                registration = decorator.InnerRegistration;
+                return true;
+            }
+            return registry.TryGet(type, key, out registration);
         }
     }
 }
