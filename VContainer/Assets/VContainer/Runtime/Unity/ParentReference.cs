@@ -30,7 +30,12 @@ namespace VContainer.Unity
         {
             if (!string.IsNullOrEmpty(TypeName))
             {
+#if UNITY_7000_0_OR_NEWER
+                // AppDomain.GetAssemblies() can return assemblies that are being unloaded by a code reload.
+                foreach (var assembly in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
+#else
                 foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+#endif
                 {
                     Type = assembly.GetType(TypeName);
                     if (Type != null)

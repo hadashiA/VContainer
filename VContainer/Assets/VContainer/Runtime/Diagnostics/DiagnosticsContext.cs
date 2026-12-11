@@ -53,6 +53,14 @@ namespace VContainer.Diagnostics
             return GetDiagnosticsInfos().FirstOrDefault(x => x.ResolveInfo != null && x.ResolveInfo.Registration == registration);
         }
 
+        internal static void Clear()
+        {
+            lock (collectors)
+            {
+                collectors.Clear();
+            }
+        }
+
         public static void RemoveCollector(string name)
         {
             lock (collectors)

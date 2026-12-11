@@ -210,6 +210,8 @@ namespace VContainer.Internal
 
         static readonly ConcurrentDictionary<Type, InjectTypeInfo> Cache = new ConcurrentDictionary<Type, InjectTypeInfo>();
 
+        internal static void ClearCache() => Cache.Clear();
+
         [ThreadStatic]
         static Stack<DependencyInfo> circularDependencyChecker;
 
