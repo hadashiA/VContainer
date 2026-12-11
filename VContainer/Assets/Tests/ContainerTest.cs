@@ -369,6 +369,110 @@ namespace VContainer.Tests
         }
 
         [Test]
+        public void ResolveOpenGenericCollection()
+        {
+            var builder = new ContainerBuilder();
+            builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+            builder.Register(typeof(GenericsService<>), Lifetime.Transient).As(typeof(IGenericService<>));
+
+            var container = builder.Build();
+
+            var list = container.Resolve<IReadOnlyList<IGenericService<I2>>>();
+            Assert.That(list.Count, Is.EqualTo(1));
+            Assert.That(list[0], Is.TypeOf<GenericsService<I2>>());
+
+            var enumerable = container.Resolve<IEnumerable<IGenericService<I2>>>();
+            Assert.That(enumerable.Single(), Is.TypeOf<GenericsService<I2>>());
+        }
+
+        [Test]
+        public void ResolveOpenGenericCollectionWithMultipleRegistrations()
+        {
+            var builder = new ContainerBuilder();
+            builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+            builder.Register(typeof(GenericsService<>), Lifetime.Transient).As(typeof(IGenericService<>));
+            builder.Register(typeof(AnotherGenericsService<>), Lifetime.Transient).As(typeof(IGenericService<>));
+            builder.Register(typeof(IGenericService<>), (resolver, t) =>
+                Activator.CreateInstance(typeof(GenericsService<>).MakeGenericType(t), resolver.Resolve(t)),
+                Lifetime.Transient);
+
+            var container = builder.Build();
+            var list = container.Resolve<IReadOnlyList<IGenericService<I2>>>();
+
+            Assert.That(list.Count, Is.EqualTo(3));
+            Assert.That(list[0], Is.TypeOf<GenericsService<I2>>());
+            Assert.That(list[1], Is.TypeOf<AnotherGenericsService<I2>>());
+            Assert.That(list[2], Is.TypeOf<GenericsService<I2>>());
+        }
+
+        [Test]
+        public void ResolveOpenGenericCollectionWithClosedRegistrations()
+        {
+            {
+                var builder = new ContainerBuilder();
+                builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+                builder.Register(typeof(GenericsService<>), Lifetime.Transient).As(typeof(IGenericService<>));
+                builder.Register<ClosedGenericsService>(Lifetime.Transient).As<IGenericService<I2>>();
+
+                var list = builder.Build().Resolve<IReadOnlyList<IGenericService<I2>>>();
+                Assert.That(list.Select(x => x.GetType()), Is.EquivalentTo(new[]
+                {
+                    typeof(ClosedGenericsService),
+                    typeof(GenericsService<I2>),
+                }));
+            }
+            {
+                // Multiple closed registrations are stored as a collection at build time.
+                var builder = new ContainerBuilder();
+                builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+                builder.Register(typeof(GenericsService<>), Lifetime.Transient).As(typeof(IGenericService<>));
+                builder.Register<ClosedGenericsService>(Lifetime.Transient).As<IGenericService<I2>>();
+                builder.Register<AnotherGenericsService<I2>>(Lifetime.Transient).As<IGenericService<I2>>();
+
+                var list = builder.Build().Resolve<IReadOnlyList<IGenericService<I2>>>();
+                Assert.That(list.Select(x => x.GetType()), Is.EquivalentTo(new[]
+                {
+                    typeof(ClosedGenericsService),
+                    typeof(AnotherGenericsService<I2>),
+                    typeof(GenericsService<I2>),
+                }));
+            }
+            {
+                // A closed registration of the same implementation is not added twice.
+                var builder = new ContainerBuilder();
+                builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+                builder.Register(typeof(GenericsService<>), Lifetime.Singleton).As(typeof(IGenericService<>));
+                builder.Register<GenericsService<I2>>(Lifetime.Singleton).As<IGenericService<I2>>();
+
+                var list = builder.Build().Resolve<IReadOnlyList<IGenericService<I2>>>();
+                Assert.That(list.Count, Is.EqualTo(1));
+                Assert.That(list[0], Is.TypeOf<GenericsService<I2>>());
+            }
+        }
+
+        [Test]
+        public void ResolveOpenGenericCollectionWithSingleton()
+        {
+            var builder = new ContainerBuilder();
+            builder.Register<I2, NoDependencyServiceA>(Lifetime.Transient);
+            builder.Register(typeof(GenericsService<>), Lifetime.Singleton).As(typeof(IGenericService<>));
+
+            var container = builder.Build();
+            var single = container.Resolve<IGenericService<I2>>();
+            var list = container.Resolve<IReadOnlyList<IGenericService<I2>>>();
+
+            Assert.That(list.Count, Is.EqualTo(1));
+            Assert.AreSame(single, list[0]);
+
+            using (var child = container.CreateScope(_ => { }))
+            {
+                var childList = child.Resolve<IReadOnlyList<IGenericService<I2>>>();
+                Assert.That(childList.Count, Is.EqualTo(1));
+                Assert.AreSame(single, childList[0]);
+            }
+        }
+
+        [Test]
         public void RegisterInstance()
         {
             var builder = new ContainerBuilder();
