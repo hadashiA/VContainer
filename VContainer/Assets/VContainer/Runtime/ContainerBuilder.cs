@@ -38,8 +38,25 @@ namespace VContainer
             var registry = BuildRegistry();
             var container = new ScopedContainer(registry, root, parent, ApplicationOrigin);
             container.Diagnostics = Diagnostics;
+            if (Diagnostics != null)
+            {
+                Diagnostics.ParentScopeName = FindParentDiagnostics(parent, root)?.ScopeName;
+            }
             EmitCallbacks(container);
             return container;
+        }
+
+        static DiagnosticsCollector FindParentDiagnostics(IScopedObjectResolver parent, IObjectResolver root)
+        {
+            for (var scope = parent; scope != null; scope = scope.Parent)
+            {
+                if (scope.Diagnostics != null)
+                {
+                    return scope.Diagnostics;
+                }
+            }
+            // Children of the root container have its internal rootScope (without a collector) as parent.
+            return root.Diagnostics;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

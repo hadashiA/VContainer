@@ -9,6 +9,7 @@ namespace VContainer.Diagnostics
     public sealed class DiagnosticsCollector
     {
         public string ScopeName { get; }
+        internal string ParentScopeName { get; set; }
 
         readonly List<DiagnosticsInfo> diagnosticsInfos = new List<DiagnosticsInfo>();
         readonly ThreadLocal<Stack<DiagnosticsInfo>> resolveCallStack

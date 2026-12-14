@@ -163,13 +163,29 @@ namespace VContainer.Editor.Diagnostics
             }
             else
             {
-                foreach (var sectionHeaderItem in rootItem.children)
-                {
-                    var items = sectionHeaderItem.children.Cast<DiagnosticsInfoTreeViewItem>();
-                    sectionHeaderItem.children = new List<TreeViewItem>(Sort(items, columnIndex, ascending));
-                }
+                // The root holds only scope headers, so it is sorted like any other section.
+                SortSection(rootItem, columnIndex, ascending);
             }
             BuildRows(rootItem);
+        }
+
+        void SortSection(TreeViewItem section, int columnIndex, bool ascending)
+        {
+            if (section.children == null) return;
+
+            var registrations = section.children.OfType<DiagnosticsInfoTreeViewItem>();
+            var nestedSections = section.children
+                .Where(x => !(x is DiagnosticsInfoTreeViewItem))
+                .ToList();
+
+            foreach (var nestedSection in nestedSections)
+            {
+                SortSection(nestedSection, columnIndex, ascending);
+            }
+
+            var sorted = new List<TreeViewItem>(Sort(registrations, columnIndex, ascending));
+            sorted.AddRange(nestedSections);
+            section.children = sorted;
         }
 
         protected override TreeViewItem BuildRoot()
@@ -195,22 +211,62 @@ namespace VContainer.Editor.Diagnostics
                 else
                 {
                     var grouped = DiagnositcsContext.GetGroupedDiagnosticsInfos();
+                    var sectionHeaders = new Dictionary<string, TreeViewItem>();
                     foreach (var scope in grouped)
                     {
                         var sectionHeaderItem = new TreeViewItem(NextId(), 0, scope.Key);
-                        children.Add(sectionHeaderItem);
                         SetExpanded(sectionHeaderItem.id, true);
 
                         foreach (var info in scope)
                         {
                             AddDependencyItemsRecursive(info, sectionHeaderItem);
                         }
+                        sectionHeaders.Add(scope.Key, sectionHeaderItem);
+                    }
+
+                    foreach (var pair in sectionHeaders)
+                    {
+                        var parentName = FindParentSectionName(pair.Key, sectionHeaders);
+                        if (parentName != null)
+                        {
+                            sectionHeaders[parentName].AddChild(pair.Value);
+                        }
+                        else
+                        {
+                            children.Add(pair.Value);
+                        }
                     }
                 }
             }
 
             root.children = children;
+            SetupDepthsFromParentsAndChildren(root);
             return root;
+        }
+
+        // Returns the nearest ancestor scope that has a header, skipping removed scopes and scopes
+        // without registrations. Returns null if there is none, or if the scope turns out to be its own
+        // ancestor (possible when a scope name is reused), so that the tree never contains a cycle.
+        static string FindParentSectionName(string scopeName, Dictionary<string, TreeViewItem> sectionHeaders)
+        {
+            string nearest = null;
+            var visited = new HashSet<string> { scopeName };
+            var parentName = DiagnositcsContext.GetParentScopeName(scopeName);
+            while (parentName != null)
+            {
+                if (!visited.Add(parentName))
+                {
+                    // The chain loops: through this scope itself (show it at the top level),
+                    // or only above it (the nearest ancestor found so far is still valid).
+                    return parentName == scopeName ? null : nearest;
+                }
+                if (nearest == null && sectionHeaders.ContainsKey(parentName))
+                {
+                    nearest = parentName;
+                }
+                parentName = DiagnositcsContext.GetParentScopeName(parentName);
+            }
+            return nearest;
         }
 
         protected override bool CanMultiSelect(TreeViewItem item) => false;

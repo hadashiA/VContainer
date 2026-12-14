@@ -12,6 +12,32 @@ namespace VContainer.Tests
         {
             DiagnositcsContext.RemoveCollector("Root");
             DiagnositcsContext.RemoveCollector("Child");
+            DiagnositcsContext.RemoveCollector("GrandChild");
+        }
+
+        [Test]
+        public void ParentScopeNameFollowsScopeHierarchy()
+        {
+            var builder = new ContainerBuilder
+            {
+                Diagnostics = DiagnositcsContext.GetCollector("Root")
+            };
+
+            using (var root = builder.Build())
+            using (var child = root.CreateScope(childBuilder =>
+                       childBuilder.Diagnostics = DiagnositcsContext.GetCollector("Child")))
+            using (child.CreateScope(grandChildBuilder =>
+                       grandChildBuilder.Diagnostics = DiagnositcsContext.GetCollector("GrandChild")))
+            {
+                // A child of the root container has the internal rootScope (without a collector) as its parent.
+                Assert.That(DiagnositcsContext.GetCollector("Child").ParentScopeName, Is.EqualTo("Root"));
+                Assert.That(DiagnositcsContext.GetCollector("GrandChild").ParentScopeName, Is.EqualTo("Child"));
+                Assert.That(DiagnositcsContext.GetCollector("Root").ParentScopeName, Is.Null);
+
+                Assert.That(DiagnositcsContext.GetParentScopeName("GrandChild"), Is.EqualTo("Child"));
+                DiagnositcsContext.RemoveCollector("GrandChild");
+                Assert.That(DiagnositcsContext.GetParentScopeName("GrandChild"), Is.Null);
+            }
         }
 
         [Test]

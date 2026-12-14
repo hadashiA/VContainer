@@ -53,6 +53,17 @@ namespace VContainer.Diagnostics
             return GetDiagnosticsInfos().FirstOrDefault(x => x.ResolveInfo != null && x.ResolveInfo.Registration == registration);
         }
 
+        internal static string GetParentScopeName(string scopeName)
+        {
+            lock (collectors)
+            {
+                // Not via GetCollector: it would create an empty collector for an unknown name.
+                return collectors.TryGetValue(scopeName, out var collector)
+                    ? collector.ParentScopeName
+                    : null;
+            }
+        }
+
         public static void RemoveCollector(string name)
         {
             lock (collectors)
