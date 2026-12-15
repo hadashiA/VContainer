@@ -39,6 +39,7 @@ namespace VContainer.Unity
         static void ReleaseBeforeCodeUnloading()
         {
             ResetRuntimeState();
+            DiagnositcsContext.ReleaseContainerBuiltSubscribers();
             TypeAnalyzer.ClearCache();
             InjectorCache.Clear();
             RuntimeTypeCache.Clear();

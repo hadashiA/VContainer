@@ -61,6 +61,12 @@ namespace VContainer.Diagnostics
             }
         }
 
+        // Subscribers from user code would keep their assemblies alive across a code reload.
+        internal static void ReleaseContainerBuiltSubscribers()
+        {
+            OnContainerBuilt = null;
+        }
+
         public static void RemoveCollector(string name)
         {
             lock (collectors)

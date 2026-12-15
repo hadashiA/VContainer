@@ -4,10 +4,13 @@ using UnityEditor.IMGUI.Controls;
 using UnityEngine;
 using VContainer.Diagnostics;
 using VContainer.Unity;
+#if UNITY_7000_0_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace VContainer.Editor.Diagnostics
 {
-    public sealed class VContainerDiagnosticsWindow : EditorWindow
+    public sealed partial class VContainerDiagnosticsWindow : EditorWindow
     {
         static VContainerDiagnosticsWindow window;
 
@@ -90,6 +93,20 @@ namespace VContainer.Editor.Diagnostics
             DiagnositcsContext.OnContainerBuilt -= Reload;
             EditorApplication.playModeStateChanged -= OnPlayModeStateChange;
         }
+
+#if UNITY_7000_0_OR_NEWER
+        // StaticStateCleanup releases OnContainerBuilt subscribers before a code reload.
+        // If this window survives the reload (only other assemblies were reloaded), OnEnable is not called again, so subscribe here.
+        [OnCodeLoaded]
+        static void ResubscribeAfterCodeLoaded()
+        {
+            if (window != null)
+            {
+                DiagnositcsContext.OnContainerBuilt -= window.Reload;
+                DiagnositcsContext.OnContainerBuilt += window.Reload;
+            }
+        }
+#endif
 
         void OnGUI()
         {
