@@ -331,6 +331,26 @@ namespace VContainer.Tests
         }
     }
 
+    class AnotherGenericsService<T> : IGenericService<T>
+    {
+        public T ParameterService { get; }
+
+        public AnotherGenericsService(T parameterService)
+        {
+            ParameterService = parameterService;
+        }
+    }
+
+    class ClosedGenericsService : IGenericService<I2>
+    {
+        public I2 ParameterService { get; }
+
+        public ClosedGenericsService(I2 parameterService)
+        {
+            ParameterService = parameterService;
+        }
+    }
+
     class GenericsService2<T1, T2> : IGenericService<T1, T2>
     {
         public readonly IGenericService<T2> ParameterService;

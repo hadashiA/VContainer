@@ -1,0 +1,70 @@
+---
+title: Register Decorator
+---
+
+## Decorator を登録する
+
+Decorator は、既存の登録を同じインターフェイスの別の実装でラップします。元の登録自体は変更しません。
+
+```csharp
+class PictureRepository : IPictureRepository
+{
+    // ...
+}
+
+class CachingPictureRepository : IPictureRepository
+{
+    readonly IPictureRepository inner;
+
+    public CachingPictureRepository(IPictureRepository inner)
+    {
+        this.inner = inner;
+    }
+
+    // ...
+}
+```
+
+```csharp
+builder.Register<IPictureRepository, PictureRepository>(Lifetime.Singleton);
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>();
+```
+
+`IPictureRepository` を解決すると `CachingPictureRepository` が返り、その `IPictureRepository` 依存には元の `PictureRepository` が渡されます。
+
+Decorator は重ねられます。最後に登録したものが一番外側になります。
+
+```csharp
+builder.Register<IPictureRepository, PictureRepository>(Lifetime.Singleton);
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>();
+builder.RegisterDecorator<IPictureRepository, LoggingPictureRepository>();
+
+// IPictureRepository の解決結果:
+// LoggingPictureRepository
+// └ CachingPictureRepository
+//   └ PictureRepository
+```
+
+Decorator は通常の登録と同じように、他の依存やパラメータを持てます。
+
+```csharp
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>()
+    .WithParameter("capacity", 100);
+```
+
+デリゲートで Decorator を生成することもできます。
+
+```csharp
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>((inner, resolver) =>
+{
+    return new CachingPictureRepository(inner, resolver.Resolve<ICache>());
+});
+```
+
+### 挙動
+
+- `RegisterDecorator` は、デコレート対象を登録した後に呼ぶ必要があります。builder 内にそのインターフェイスの登録がない場合は `VContainerException` が投げられます。
+- Decorator の `Lifetime` と key は、デコレート対象の登録と同じになります。
+- そのインターフェイスの登録が複数ある場合([コレクション](./register-collection) や [key 付き登録](./register-with-keys) など)は、それぞれがデコレートされます。
+- デコレートされるのは指定したインターフェイスだけです。元の登録が他の型でも登録されている場合(`.As<IFoo, IBar>()` や `AsImplementedInterfaces()` など)、それらは元のインスタンスを返します。`Singleton` や `Scoped` の場合、Decorator がラップするのは同じインスタンスです。
+- デコレートされるのは同じ builder 内の登録だけです。親スコープの登録はデコレートされません。

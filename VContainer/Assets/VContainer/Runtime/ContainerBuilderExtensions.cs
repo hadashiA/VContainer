@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using VContainer.Internal;
 
@@ -57,6 +56,48 @@ namespace VContainer
             Func<IObjectResolver, TInterface> implementationConfiguration,
             Lifetime lifetime)
             => builder.Register(new FuncRegistrationBuilder(container => implementationConfiguration(container), typeof(TInterface), lifetime));
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder Register(
+            this IContainerBuilder builder,
+            Type interfaceType,
+            Func<IObjectResolver, Type, object> implementationFactory,
+            Lifetime lifetime)
+        {
+            return builder.Register(new OpenGenericFuncRegistrationBuilder(
+                interfaceType,
+                (resolver, args) => implementationFactory(resolver, args[0]),
+                lifetime,
+                1)).As(interfaceType);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder Register(
+            this IContainerBuilder builder,
+            Type interfaceType,
+            Func<IObjectResolver, Type, Type, object> implementationFactory,
+            Lifetime lifetime)
+        {
+            return builder.Register(new OpenGenericFuncRegistrationBuilder(
+                interfaceType,
+                (resolver, args) => implementationFactory(resolver, args[0], args[1]),
+                lifetime,
+                2)).As(interfaceType);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder Register(
+            this IContainerBuilder builder,
+            Type interfaceType,
+            Func<IObjectResolver, Type, Type, Type, object> implementationFactory,
+            Lifetime lifetime)
+        {
+            return builder.Register(new OpenGenericFuncRegistrationBuilder(
+                interfaceType,
+                (resolver, args) => implementationFactory(resolver, args[0], args[1], args[2]),
+                lifetime,
+                3)).As(interfaceType);
+        }
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static RegistrationBuilder RegisterInstance(
@@ -147,6 +188,27 @@ namespace VContainer
             Func<IObjectResolver, Func<TParam1, TParam2, TParam3, TParam4, T>> factoryFactory,
             Lifetime lifetime)
             => builder.Register(new FuncRegistrationBuilder(factoryFactory, typeof(Func<TParam1, TParam2, TParam3, TParam4, T>), lifetime));
+
+        /// <summary>
+        /// Replaces the registrations of <typeparamref name="TInterface"/> already in the builder with <typeparamref name="TDecorator"/>,
+        /// which receives the original instance via its <typeparamref name="TInterface"/> dependency.
+        /// The decorator inherits the lifetime and key of each decorated registration.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder RegisterDecorator<TInterface, TDecorator>(this IContainerBuilder builder)
+            where TDecorator : TInterface
+            => DecoratorRegistrationBuilder.Decorate(builder, typeof(TInterface), typeof(TDecorator));
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static RegistrationBuilder RegisterDecorator<TInterface, TDecorator>(
+            this IContainerBuilder builder,
+            Func<TInterface, IObjectResolver, TDecorator> factory)
+            where TDecorator : TInterface
+            => DecoratorRegistrationBuilder.Decorate(
+                builder,
+                typeof(TInterface),
+                typeof(TDecorator),
+                (inner, resolver) => factory((TInterface)inner, resolver));
 
         public static void RegisterDisposeCallback(this IContainerBuilder builder, Action<IObjectResolver> callback)
         {

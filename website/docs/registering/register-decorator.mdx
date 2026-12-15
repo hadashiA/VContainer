@@ -1,0 +1,70 @@
+---
+title: Register Decorator
+---
+
+## Register Decorator
+
+A decorator wraps an existing registration with another implementation of the same interface, without changing the original registration.
+
+```csharp
+class PictureRepository : IPictureRepository
+{
+    // ...
+}
+
+class CachingPictureRepository : IPictureRepository
+{
+    readonly IPictureRepository inner;
+
+    public CachingPictureRepository(IPictureRepository inner)
+    {
+        this.inner = inner;
+    }
+
+    // ...
+}
+```
+
+```csharp
+builder.Register<IPictureRepository, PictureRepository>(Lifetime.Singleton);
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>();
+```
+
+Now `IPictureRepository` resolves `CachingPictureRepository`, and its `IPictureRepository` dependency receives the original `PictureRepository`.
+
+Decorators can be stacked. The last one registered becomes the outermost.
+
+```csharp
+builder.Register<IPictureRepository, PictureRepository>(Lifetime.Singleton);
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>();
+builder.RegisterDecorator<IPictureRepository, LoggingPictureRepository>();
+
+// IPictureRepository resolves:
+// LoggingPictureRepository
+// └ CachingPictureRepository
+//   └ PictureRepository
+```
+
+The decorator can have other dependencies and parameters like a normal registration.
+
+```csharp
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>()
+    .WithParameter("capacity", 100);
+```
+
+You can also create the decorator with a delegate.
+
+```csharp
+builder.RegisterDecorator<IPictureRepository, CachingPictureRepository>((inner, resolver) =>
+{
+    return new CachingPictureRepository(inner, resolver.Resolve<ICache>());
+});
+```
+
+### Behavior
+
+- `RegisterDecorator` must be called after the registration to decorate. If there is no registration of the interface in the builder, it throws `VContainerException`.
+- The decorator uses the same `Lifetime` and key as the decorated registration.
+- If more than one registration of the interface exists (for example, [a collection](./register-collection) or [keyed registrations](./register-with-keys)), each of them is decorated.
+- Only the specified interface is decorated. If the original registration has other contract types (e.g. `.As<IFoo, IBar>()` or `AsImplementedInterfaces()`), those still resolve the original instance. With `Singleton` or `Scoped`, the decorator wraps the same instance.
+- Only registrations in the same builder are decorated. A registration in a parent scope is not decorated.

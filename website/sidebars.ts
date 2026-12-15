@@ -38,6 +38,7 @@ const sidebars: SidebarsConfig = {
       'registering/register-collection',
       'registering/register-callbacks',
       'registering/register-with-keys',
+      'registering/register-decorator',
     ],
     'Integrations': [
       'integrations/entrypoint',
