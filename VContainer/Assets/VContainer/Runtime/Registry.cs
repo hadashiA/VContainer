@@ -20,32 +20,40 @@ namespace VContainer.Internal
                 buildBuffer = new Dictionary<(Type, object), Registration>(256);
             buildBuffer.Clear();
 
-            foreach (var registration in registrations)
+            try
             {
-                var key = (registration.ImplementationType, key: registration.Key);
+                foreach (var registration in registrations)
+                {
+                    var key = (registration.ImplementationType, key: registration.Key);
                 
-                if (registration.InterfaceTypes is IReadOnlyList<Type> interfaceTypes)
-                {
-                    // ReSharper disable once ForCanBeConvertedToForeach
-                    for (var i = 0; i < interfaceTypes.Count; i++)
+                    if (registration.InterfaceTypes is IReadOnlyList<Type> interfaceTypes)
                     {
-                        AddToBuildBuffer(buildBuffer, interfaceTypes[i], registration);
-                    }
+                        // ReSharper disable once ForCanBeConvertedToForeach
+                        for (var i = 0; i < interfaceTypes.Count; i++)
+                        {
+                            AddToBuildBuffer(buildBuffer, interfaceTypes[i], registration);
+                        }
 
-                    // Mark the ImplementationType with a guard because we need to check if it exists later.
-                    if (!buildBuffer.ContainsKey(key))
+                        // Mark the ImplementationType with a guard because we need to check if it exists later.
+                        if (!buildBuffer.ContainsKey(key))
+                        {
+                            buildBuffer.Add(key, null);
+                        }
+                    }
+                    else
                     {
-                        buildBuffer.Add(key, null);
+                        AddToBuildBuffer(buildBuffer, registration.ImplementationType, registration);
                     }
                 }
-                else
-                {
-                    AddToBuildBuffer(buildBuffer, registration.ImplementationType, registration);
-                }
+
+                var hashTable = new FixedTypeObjectKeyHashtable<Registration>(buildBuffer.ToArray());
+                return new Registry(hashTable);
             }
-
-            var hashTable = new FixedTypeObjectKeyHashtable<Registration>(buildBuffer.ToArray());
-            return new Registry(hashTable);
+            finally
+            {
+                // Do not keep registered types alive after the build (e.g. across code reload).
+                buildBuffer.Clear();
+            }
         }
 
         static void AddToBuildBuffer(IDictionary<(Type, object), Registration> buf, Type service, Registration registration)

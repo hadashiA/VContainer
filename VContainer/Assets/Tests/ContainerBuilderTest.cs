@@ -1,3 +1,5 @@
+using System;
+using System.Runtime.CompilerServices;
 using NUnit.Framework;
 
 namespace VContainer.Tests
@@ -42,5 +44,31 @@ namespace VContainer.Tests
                 Assert.That(childBuilder.Exists(typeof(ServiceB)), Is.True);
             });
        }
+
+#if !UNITY_5_3_OR_NEWER
+        // Unity's conservative GC cannot reliably prove an object unreachable, so this runs only on .NET.
+        [Test]
+        public void Build_DoesNotRetainRegisteredInstances()
+        {
+            var weakRef = BuildAndDiscard();
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.That(weakRef.IsAlive, Is.False);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference BuildAndDiscard()
+        {
+            var instance = new NoDependencyServiceA();
+            var builder = new ContainerBuilder();
+            builder.RegisterInstance(instance).As<I2>();
+            builder.Register<ServiceA>(Lifetime.Singleton);
+            builder.Build().Dispose();
+            return new WeakReference(instance);
+        }
+#endif
     }
 }
