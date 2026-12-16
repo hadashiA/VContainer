@@ -53,6 +53,20 @@ namespace VContainer.Diagnostics
             return GetDiagnosticsInfos().FirstOrDefault(x => x.ResolveInfo != null && x.ResolveInfo.Registration == registration);
         }
 
+        internal static void Clear()
+        {
+            lock (collectors)
+            {
+                collectors.Clear();
+            }
+        }
+
+        // Subscribers from user code would keep their assemblies alive across a code reload.
+        internal static void ReleaseContainerBuiltSubscribers()
+        {
+            OnContainerBuilt = null;
+        }
+
         public static void RemoveCollector(string name)
         {
             lock (collectors)

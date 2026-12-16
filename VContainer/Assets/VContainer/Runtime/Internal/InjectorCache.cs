@@ -8,6 +8,8 @@ namespace VContainer.Internal
     {
         static readonly ConcurrentDictionary<Type, IInjector> Injectors = new ConcurrentDictionary<Type, IInjector>();
 
+        internal static void Clear() => Injectors.Clear();
+
         public static IInjector GetOrBuild(Type type)
         {
             return Injectors.GetOrAdd(type, key =>

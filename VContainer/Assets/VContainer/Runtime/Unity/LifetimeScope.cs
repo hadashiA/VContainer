@@ -63,6 +63,16 @@ namespace VContainer.Unity
         static readonly Stack<IInstaller> GlobalExtraInstallers = new Stack<IInstaller>();
         static readonly object SyncRoot = new object();
 
+        internal static void ResetStaticState()
+        {
+            lock (SyncRoot)
+            {
+                GlobalOverrideParents.Clear();
+                GlobalExtraInstallers.Clear();
+            }
+            WaitingList.Clear();
+        }
+
         public static LifetimeScope Create(IInstaller installer = null, string name = null)
         {
             var gameObject = new GameObject(name ?? "LifetimeScope");

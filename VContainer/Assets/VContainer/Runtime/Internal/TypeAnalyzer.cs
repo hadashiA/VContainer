@@ -210,6 +210,8 @@ namespace VContainer.Internal
 
         static readonly ConcurrentDictionary<Type, InjectTypeInfo> Cache = new ConcurrentDictionary<Type, InjectTypeInfo>();
 
+        internal static void ClearCache() => Cache.Clear();
+
         [ThreadStatic]
         static Stack<DependencyInfo> circularDependencyChecker;
 
@@ -380,10 +382,19 @@ namespace VContainer.Internal
                 acyclicTypes = new HashSet<Type>();
             acyclicTypes.Clear();
 
-            for (var i = 0; i < registrations.Count; i++)
+            try
             {
+                for (var i = 0; i < registrations.Count; i++)
+                {
+                    circularDependencyChecker.Clear();
+                    CheckCircularDependencyRecursive(new DependencyInfo(registrations[i]), registry, circularDependencyChecker);
+                }
+            }
+            finally
+            {
+                // Do not keep registered types alive after the check (e.g. across code reload).
                 circularDependencyChecker.Clear();
-                CheckCircularDependencyRecursive(new DependencyInfo(registrations[i]), registry, circularDependencyChecker);
+                acyclicTypes.Clear();
             }
         }
 

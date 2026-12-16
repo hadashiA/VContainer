@@ -11,6 +11,12 @@ namespace VContainer.Unity
 
         static LifetimeScope rootLifetimeScopeInstance;
 
+        // Instance is not reset here: it is assigned by the preloaded asset's OnEnable.
+        internal static void ResetStaticState()
+        {
+            rootLifetimeScopeInstance = null;
+        }
+
         [SerializeField]
         [Tooltip("Set the Prefab to be the parent of the entire Project.")]
         public LifetimeScope RootLifetimeScope;

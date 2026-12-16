@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 #if UNITY_2019_3_OR_NEWER
 using UnityEngine.LowLevel;
@@ -60,6 +61,12 @@ namespace VContainer.Unity
                 PlayerLoop.GetCurrentPlayerLoop();
 #else
                 PlayerLoop.GetDefaultPlayerLoop();
+#endif
+
+#if UNITY_2019_3_OR_NEWER
+            // Without domain reload (always the case in Unity 7000+), systems installed in a previous
+            // Play Mode session can still be in the current PlayerLoop. Remove them before re-installing.
+            RemoveInstalledSystems(ref playerLoop);
 #endif
 
             var copyList = playerLoop.subSystemList;
@@ -143,6 +150,91 @@ namespace VContainer.Unity
             playerLoop.subSystemList = copyList;
             PlayerLoop.SetPlayerLoop(playerLoop);
         }
+
+#if UNITY_2019_3_OR_NEWER
+        static readonly string[] InstalledSystemTypeNames =
+        {
+            typeof(VContainerInitialization).FullName,
+            typeof(VContainerPostInitialization).FullName,
+            typeof(VContainerStartup).FullName,
+            typeof(VContainerPostStartup).FullName,
+            typeof(VContainerFixedUpdate).FullName,
+            typeof(VContainerPostFixedUpdate).FullName,
+            typeof(VContainerUpdate).FullName,
+            typeof(VContainerPostUpdate).FullName,
+            typeof(VContainerLateUpdate).FullName,
+            typeof(VContainerPostLateUpdate).FullName,
+        };
+
+        /// <summary>
+        /// Removes the systems installed by VContainer from the current PlayerLoop and discards the runners,
+        /// so that items dispatched in a previous Play Mode session do not keep running.
+        /// The next <see cref="Dispatch"/> installs the systems again.
+        /// </summary>
+        internal static void Reset()
+        {
+            UninstallFromPlayerLoop();
+            for (var i = 0; i < Runners.Length; i++)
+            {
+                Runners[i] = null;
+            }
+            Interlocked.Exchange(ref initialized, 0);
+        }
+
+        static void UninstallFromPlayerLoop()
+        {
+            var playerLoop = PlayerLoop.GetCurrentPlayerLoop();
+            if (RemoveInstalledSystems(ref playerLoop))
+            {
+                PlayerLoop.SetPlayerLoop(playerLoop);
+            }
+        }
+
+        static bool RemoveInstalledSystems(ref PlayerLoopSystem system)
+        {
+            var source = system.subSystemList;
+            if (source == null)
+                return false;
+
+            var removed = false;
+            var dest = new List<PlayerLoopSystem>(source.Length);
+            for (var i = 0; i < source.Length; i++)
+            {
+                var subSystem = source[i];
+                if (IsInstalledSystem(subSystem.type))
+                {
+                    removed = true;
+                    continue;
+                }
+                if (RemoveInstalledSystems(ref subSystem))
+                {
+                    removed = true;
+                }
+                dest.Add(subSystem);
+            }
+
+            if (removed)
+            {
+                system.subSystemList = dest.ToArray();
+            }
+            return removed;
+        }
+
+        // Compare by name, not by Type identity: after a code reload the PlayerLoop may still hold
+        // the types of the previously loaded VContainer assembly.
+        static bool IsInstalledSystem(Type type)
+        {
+            if (type == null)
+                return false;
+            var fullName = type.FullName;
+            for (var i = 0; i < InstalledSystemTypeNames.Length; i++)
+            {
+                if (InstalledSystemTypeNames[i] == fullName)
+                    return true;
+            }
+            return false;
+        }
+#endif
 
         public static void Dispatch(PlayerLoopTiming timing, IPlayerLoopItem item)
         {

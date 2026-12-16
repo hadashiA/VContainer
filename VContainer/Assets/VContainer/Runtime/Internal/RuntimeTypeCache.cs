@@ -13,6 +13,15 @@ namespace VContainer.Internal
         static readonly ConcurrentDictionary<Type, Type> EnumerableTypes = new ConcurrentDictionary<Type, Type>();
         static readonly ConcurrentDictionary<Type, Type> ReadOnlyListTypes = new ConcurrentDictionary<Type, Type>();
 
+        internal static void Clear()
+        {
+            OpenGenericTypes.Clear();
+            GenericTypeParameters.Clear();
+            ArrayTypes.Clear();
+            EnumerableTypes.Clear();
+            ReadOnlyListTypes.Clear();
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Type OpenGenericTypeOf(Type closedGenericType)
             => OpenGenericTypes.GetOrAdd(closedGenericType, key => key.GetGenericTypeDefinition());
