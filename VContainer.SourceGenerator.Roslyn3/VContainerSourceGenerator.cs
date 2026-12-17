@@ -30,7 +30,7 @@ public class VContainerSourceGenerator : ISourceGenerator
             {
                 var semanticModel = context.Compilation.GetSemanticModel(typeDeclarationSyntax.SyntaxTree);
                 var typeDeclarationCandidate = new TypeDeclarationCandidate(typeDeclarationSyntax, semanticModel);
-                if (typeDeclarationCandidate.Analyze(references) is { } typeMeta)
+                if (typeDeclarationCandidate.Analyze(references) is { ExplicitInjectable: true } typeMeta)
                 {
                     if (!generatedTypes.Add(typeMeta.Symbol)) continue;
 
