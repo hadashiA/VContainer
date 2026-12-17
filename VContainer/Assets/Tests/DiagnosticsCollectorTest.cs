@@ -51,6 +51,31 @@ namespace VContainer.Tests
             }
         }
 
+        [Test]
+        public void ResolvingParentSingletonFromChildScopeCountsOnce()
+        {
+            var builder = new ContainerBuilder
+            {
+                Diagnostics = DiagnositcsContext.GetCollector("Root")
+            };
+            builder.Register<NoDependencyServiceA>(Lifetime.Singleton);
+
+            using (var root = builder.Build())
+            using (var child = root.CreateScope(childBuilder =>
+                   {
+                       childBuilder.Diagnostics = DiagnositcsContext.GetCollector("Child");
+                       childBuilder.Register<HasNoDependencyServiceA>(Lifetime.Scoped);
+                   }))
+            {
+                child.Resolve<HasNoDependencyServiceA>();
+
+                // The child delegates the singleton to the root, which must not count the same resolve again.
+                var rootInfo = DiagnositcsContext.GetCollector("Root").GetDiagnosticsInfos()
+                    .Single(x => x.ResolveInfo?.Registration.ImplementationType == typeof(NoDependencyServiceA));
+                Assert.That(rootInfo.ResolveInfo.RefCount, Is.EqualTo(1));
+            }
+        }
+
         [TestCase(Lifetime.Transient)]
         [TestCase(Lifetime.Singleton)]
         public void NonScopedRegistrationsAreNotTrackedByChildScope(Lifetime lifetime)

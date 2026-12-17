@@ -11,7 +11,9 @@ namespace VContainer.Diagnostics
         public string ScopeName { get; }
 
         readonly List<DiagnosticsInfo> diagnosticsInfos = new List<DiagnosticsInfo>();
-        readonly ThreadLocal<Stack<DiagnosticsInfo>> resolveCallStack
+        // Shared by all collectors on the thread: when a child scope delegates a resolve to its parent,
+        // the parent sees the same entry on top of the stack and does not count it a second time.
+        static readonly ThreadLocal<Stack<DiagnosticsInfo>> resolveCallStack
             = new ThreadLocal<Stack<DiagnosticsInfo>>(() => new Stack<DiagnosticsInfo>());
 
         public DiagnosticsCollector(string scopeName)
