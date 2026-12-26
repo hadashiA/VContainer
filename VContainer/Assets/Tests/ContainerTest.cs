@@ -1005,6 +1005,42 @@ namespace VContainer.Tests
         }
         
         [Test]
+        public void ResolveWithoutKeyWhenKeyedRegistrationExists()
+        {
+            // The hash of a type differs per process. Consecutive int keys make at least one
+            // of the keyed registrations share a bucket with the unkeyed one.
+            for (var key = 0; key < 64; key++)
+            {
+                var keyed = new NoDependencyServiceA();
+                var unkeyed = new NoDependencyServiceA();
+
+                var builder = new ContainerBuilder();
+                builder.RegisterInstance(keyed).Keyed(key);
+                builder.RegisterInstance(unkeyed);
+
+                var container = builder.Build();
+
+                Assert.That(container.Resolve<NoDependencyServiceA>(), Is.SameAs(unkeyed));
+                Assert.That(container.Resolve<NoDependencyServiceA>(key), Is.SameAs(keyed));
+            }
+        }
+
+        [Test]
+        public void TryResolveWithoutKeyWhenOnlyKeyedRegistrationExists()
+        {
+            for (var key = 0; key < 64; key++)
+            {
+                var builder = new ContainerBuilder();
+                builder.RegisterInstance(new NoDependencyServiceA()).Keyed(key);
+
+                var container = builder.Build();
+
+                Assert.That(container.TryResolve<NoDependencyServiceA>(out _), Is.False);
+                Assert.That(container.TryResolve<NoDependencyServiceA>(out _, key), Is.True);
+            }
+        }
+
+        [Test]
         public void ResolveCollectionWithAndWithoutKey()
         {
             var builder = new ContainerBuilder();
