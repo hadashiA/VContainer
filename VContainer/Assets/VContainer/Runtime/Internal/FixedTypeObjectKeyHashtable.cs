@@ -79,7 +79,7 @@ namespace VContainer.Internal
 
             if (buckets[0].Type == type)
             {
-                if (key == null || Equals(buckets[0].Key, key))
+                if (Equals(buckets[0].Key, key))
                 {
                     value = buckets[0].Value;
                     return true;
@@ -93,7 +93,7 @@ namespace VContainer.Internal
                     continue;
                 }
                 
-                if (key == null || Equals(buckets[i].Key, key))
+                if (Equals(buckets[i].Key, key))
                 {
                     value = buckets[i].Value;
                     return true;
